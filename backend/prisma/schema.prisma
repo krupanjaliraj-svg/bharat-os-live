@@ -1,0 +1,177 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model Organization {
+  id        String      @id @default(cuid())
+  name      String
+  plan      String      @default("ENTERPRISE") // STARTER | PROFESSIONAL | BUSINESS | ENTERPRISE
+  aiCredits Int         @default(10000)
+  companies Company[]
+  users     User[]
+  auditLogs AuditLog[]
+  createdAt DateTime    @default(now())
+}
+
+model Company {
+  id             String           @id @default(cuid())
+  name           String
+  slug           String           @unique
+  industry       String           @default("Technology & Services")
+  location       String           @default("Guntur, Andhra Pradesh")
+  monthlyBudget  Float            @default(50000)
+  spentBudget    Float            @default(0)
+  revenueGen     Float            @default(0)
+  brandPrimary   String           @default("#F97316")
+  brandVoice     String           @default("Professional, Trustworthy, Action-Oriented")
+  guidelines     String?          @db.Text
+  orgId          String
+  org            Organization     @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  leads          Lead[]
+  campaigns      Campaign[]
+  socialPosts    SocialPost[]
+  contentAssets  ContentAsset[]
+  workflows      AutomationFlow[]
+  competitors    Competitor[]
+  integrations   Integration[]
+  seoKeywords    SeoKeyword[]
+  createdAt      DateTime         @default(now())
+}
+
+model User {
+  id        String       @id @default(cuid())
+  email     String       @unique
+  password  String
+  name      String
+  role      String       @default("SUPER_ADMIN") // SUPER_ADMIN | OWNER | MANAGER | MARKETER
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+}
+
+model Lead {
+  id          String   @id @default(cuid())
+  name        String
+  phone       String
+  email       String?
+  location    String   @default("Guntur")
+  source      String   @default("MANUAL") // WHATSAPP | META_ADS | GOOGLE_ADS | WEBSITE | EXHIBITION | AI_CALL | MANUAL
+  stage       String   @default("NEW")    // NEW | CONTACTED | INTERESTED | QUALIFIED | PROPOSAL | NEGOTIATION | CONVERTED | LOST
+  score       Int      @default(50)
+  optInWa     Boolean  @default(true)
+  assignedTo  String   @default("Sales Team")
+  dealValue   Float    @default(0)
+  notes       String?  @db.Text
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+}
+
+model Campaign {
+  id             String   @id @default(cuid())
+  name           String
+  objective      String   @default("LEAD_GENERATION") // BRAND_AWARENESS | LEAD_GENERATION | SALES | FESTIVAL_OFFER | LOCAL_PROMOTION
+  channel        String   @default("WHATSAPP")        // WHATSAPP | META_ADS | GOOGLE_ADS | EMAIL | MULTI_CHANNEL
+  audience       String   @default("SME Owners, Age 24-50")
+  location       String   @default("Guntur & Vijayawada")
+  budget         Float    @default(5000)
+  spent          Float    @default(0)
+  revenue        Float    @default(0)
+  leadsGenerated Int      @default(0)
+  approvalStatus String   @default("PENDING_APPROVAL") // DRAFT | PENDING_APPROVAL | APPROVED | REJECTED
+  status         String   @default("SCHEDULED")        // DRAFT | SCHEDULED | ACTIVE | PAUSED | COMPLETED
+  creativeCopy   String   @db.Text
+  companyId      String
+  company        Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdAt      DateTime @default(now())
+}
+
+model SocialPost {
+  id             String   @id @default(cuid())
+  platform       String   // INSTAGRAM | FACEBOOK | YOUTUBE | LINKEDIN | X | PINTEREST
+  format         String   @default("POST") // POST | REEL | STORY | CAROUSEL | SHORT
+  caption        String   @db.Text
+  hashtags       String?
+  language       String   @default("English")
+  scheduledFor   String   @default("2026-12-15 10:00 AM")
+  approvalStatus String   @default("PENDING_APPROVAL")
+  status         String   @default("SCHEDULED")
+  likes          Int      @default(0)
+  reach          Int      @default(0)
+  companyId      String
+  company        Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdAt      DateTime @default(now())
+}
+
+model ContentAsset {
+  id        String   @id @default(cuid())
+  title     String
+  type      String   // AD_COPY | REEL_SCRIPT | WHATSAPP_TEMPLATE | EMAIL_NEWSLETTER | SEO_BLOG | TELECALL_SCRIPT
+  language  String   @default("English") // English | Telugu | Hindi | Tamil | Kannada | Malayalam
+  platform  String   @default("Multi-Platform")
+  body      String   @db.Text
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model AutomationFlow {
+  id          String   @id @default(cuid())
+  name        String
+  triggerType String   // NEW_LEAD | WHATSAPP_REPLY | FORM_SUBMIT | FESTIVAL_DATE
+  stepsJson   String   @db.Text
+  active      Boolean  @default(true)
+  runsCount   Int      @default(0)
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+}
+
+model Competitor {
+  id          String   @id @default(cuid())
+  name        String
+  website     String?
+  positioning String   @db.Text
+  pricingNote String
+  opportunity String   @db.Text
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+}
+
+model Integration {
+  id        String   @id @default(cuid())
+  provider  String   // WHATSAPP_CLOUD | META_ADS | GOOGLE_ADS | GOOGLE_ANALYTICS | SEARCH_CONSOLE | SMTP_EMAIL
+  status    String   @default("DISCONNECTED") // CONNECTED | DISCONNECTED | TOKEN_EXPIRED
+  accountId String?
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String       @id @default(cuid())
+  actor     String
+  action    String
+  details   String       @db.Text
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+}
+model SeoKeyword {
+  id           String   @id @default(cuid())
+  keyword      String
+  targetUrl    String   @default("https://bharattechnologies.in")
+  searchVolume Int      @default(1200)
+  currentRank  Int      @default(14)
+  difficulty   String   @default("MEDIUM") // LOW | MEDIUM | HIGH
+  metaTitle    String?
+  metaDesc     String?  @db.Text
+  companyId    String
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+}
