@@ -110,6 +110,24 @@ type AuditLog = {
   createdAt: string;
 };
 
+type QuotePreview = {
+  quoteNumber: string;
+  date: string;
+  companyName: string;
+  companyLocation: string;
+  clientName: string;
+  clientPhone: string;
+  clientGstin: string;
+  serviceTitle: string;
+  baseAmount: number;
+  gstRate: number;
+  cgst: number;
+  sgst: number;
+  gstAmount: number;
+  totalAmount: number;
+  upiLink: string;
+};
+
 const AI_AGENTS = [
   { name: 'Marketing Strategy Agent', role: 'Market research, positioning, budgets & quarterly growth plans', status: 'ACTIVE' },
   { name: 'Social Media Agent', role: 'Posts, captions, hashtags, Reels scripts & calendar scheduling', status: 'ACTIVE' },
@@ -126,13 +144,12 @@ const AI_AGENTS = [
 const PIPELINE_STAGES = ['NEW', 'CONTACTED', 'INTERESTED', 'QUALIFIED', 'PROPOSAL', 'NEGOTIATION', 'CONVERTED', 'LOST'];
 
 export default function BharatAIMarketingOS() {
-  // Auth state
   const [authUser, setAuthUser] = useState<{ name: string; email: string; role: string } | null>(null);
   const [loginEmail, setLoginEmail] = useState('admin@bharattechnologies.in');
   const [loginPass, setLoginPass] = useState('Bharat@2026');
   const [loginErr, setLoginErr] = useState('');
 
-  const [tab, setTab] = useState<'dashboard' | 'command' | 'agents' | 'campaigns' | 'social' | 'leads' | 'studio' | 'automation' | 'competitors' | 'integrations' | 'seo' | 'enterprise'>('dashboard');
+  const [tab, setTab] = useState<'dashboard' | 'command' | 'agents' | 'campaigns' | 'social' | 'leads' | 'studio' | 'automation' | 'competitors' | 'integrations' | 'seo' | 'quotes' | 'enterprise'>('dashboard');
   const [orgName, setOrgName] = useState('BNR Holdings Pvt. Ltd.');
   const [orgPlan, setOrgPlan] = useState('ENTERPRISE');
   const [aiCredits, setAiCredits] = useState(25000);
@@ -153,13 +170,11 @@ export default function BharatAIMarketingOS() {
   const [csvBox, setCsvBox] = useState(false);
   const [csvText, setCsvText] = useState('Suresh Rao, 9848099887, Guntur, 25000\nPadma Latha, 9100223344, Vijayawada, 18000');
 
-  // Command Center state
   const [cmdPrompt, setCmdPrompt] = useState('');
   const [cmdLang, setCmdLang] = useState('English');
   const [cmdResponse, setCmdResponse] = useState('');
   const [cmdBusy, setCmdBusy] = useState(false);
 
-  // Forms
   const [newCoModal, setNewCoModal] = useState(false);
   const [coForm, setCoForm] = useState({ name: '', industry: '', location: 'Guntur, AP', monthlyBudget: '25000' });
   const [leadForm, setLeadForm] = useState({ name: '', phone: '', location: 'Guntur', source: 'WHATSAPP', dealValue: '15000', notes: '' });
@@ -171,6 +186,18 @@ export default function BharatAIMarketingOS() {
   const [auditUrl, setAuditUrl] = useState('https://bharattechnologies.in');
   const [auditResult, setAuditResult] = useState('');
   const [intgEdits, setIntgEdits] = useState<Record<string, string>>({});
+
+  // GST Quote Generator state
+  const [quoteForm, setQuoteForm] = useState({
+    clientName: '',
+    clientPhone: '',
+    clientGstin: '',
+    serviceTitle: 'Custom Website + WhatsApp Automation Setup',
+    baseAmount: '25000',
+    gstRate: '18',
+    upiId: 'bharattechnologies@upi',
+  });
+  const [generatedQuote, setGeneratedQuote] = useState<QuotePreview | null>(null);
 
   useEffect(() => {
     const saved = localStorage.getItem('bharatos_user');
@@ -272,7 +299,6 @@ export default function BharatAIMarketingOS() {
     }
   }
 
-  // LOGIN GATE SCREEN
   if (!authUser) {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
@@ -320,8 +346,7 @@ export default function BharatAIMarketingOS() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex font-sans">
-      {/* ENTERPRISE SIDEBAR */}
-      <aside className="w-64 bg-slate-900 border-r border-slate-800 p-4 flex flex-col justify-between shrink-0">
+      <aside className="w-64 bg-slate-900 border-r border-slate-800 p-4 flex flex-col justify-between shrink-0 print:hidden">
         <div className="space-y-5">
           <div className="flex items-center gap-3 px-1">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center font-black text-slate-950">
@@ -333,7 +358,6 @@ export default function BharatAIMarketingOS() {
             </div>
           </div>
 
-          {/* MULTI-COMPANY SWITCHER */}
           <div className="bg-slate-800/80 p-2.5 rounded-xl border border-slate-700/70 space-y-2">
             <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-400">
               <span>Active Brand / Company</span>
@@ -367,7 +391,8 @@ export default function BharatAIMarketingOS() {
               { id: 'competitors', label: '9. Competitor Intelligence' },
               { id: 'integrations', label: '10. API Integrations & QR' },
               { id: 'seo', label: '11. SEO & Local Search Engine' },
-              { id: 'enterprise', label: '12. Plan, Billing & Audit Logs' },
+              { id: 'quotes', label: '12. GST Quotes & UPI Invoices' },
+              { id: 'enterprise', label: '13. Plan, Billing & Audit Logs' },
             ].map((item) => (
               <button
                 key={item.id}
@@ -402,9 +427,8 @@ export default function BharatAIMarketingOS() {
         </div>
       </aside>
 
-      {/* MAIN WORKSPACE */}
       <main className="flex-1 p-7 overflow-y-auto space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-800">
+        <header className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-800 print:hidden">
           <div>
             <h1 className="text-xl font-bold text-white">{activeCompany?.name || 'Bharat OS'} — Marketing Command</h1>
             <p className="text-xs text-slate-400">
@@ -716,7 +740,7 @@ export default function BharatAIMarketingOS() {
                     <th className="p-3.5">AI Score</th>
                     <th className="p-3.5">Deal Value</th>
                     <th className="p-3.5">Pipeline Stage</th>
-                    <th className="p-3.5">Action</th>
+                    <th className="p-3.5">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800">
@@ -743,12 +767,26 @@ export default function BharatAIMarketingOS() {
                           {PIPELINE_STAGES.map((st) => <option key={st} value={st}>{st}</option>)}
                         </select>
                       </td>
-                      <td className="p-3.5">
+                      <td className="p-3.5 flex gap-1.5">
                         <button
                           onClick={() => triggerWhatsappLead(l)}
                           className="px-2.5 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 font-semibold text-[11px] transition"
                         >
                           WhatsApp
+                        </button>
+                        <button
+                          onClick={() => {
+                            setQuoteForm({
+                              ...quoteForm,
+                              clientName: l.name,
+                              clientPhone: l.phone,
+                              baseAmount: String(l.dealValue || 15000),
+                            });
+                            setTab('quotes');
+                          }}
+                          className="px-2.5 py-1 rounded bg-orange-500/20 hover:bg-orange-500 text-orange-300 hover:text-slate-950 font-semibold text-[11px] transition"
+                        >
+                          GST Quote
                         </button>
                       </td>
                     </tr>
@@ -759,7 +797,7 @@ export default function BharatAIMarketingOS() {
           </div>
         )}
 
-        {/* 7. AI CONTENT & CREATIVE STUDIO (6 INDIAN LANGUAGES) */}
+        {/* 7. AI CONTENT & CREATIVE STUDIO */}
         {tab === 'studio' && (
           <div className="space-y-6">
             <form
@@ -962,7 +1000,7 @@ export default function BharatAIMarketingOS() {
                 className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-3"
               >
                 <h3 className="font-bold text-sm">Track Keyword & Generate AI Meta Tags</h3>
-                <input placeholder="Target Local Keyword (e.g. Best Digital Marketing Agency in Guntur)" value={seoForm.keyword} onChange={(e) => setSeoForm({ ...seoForm, keyword: e.target.value })} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs" required />
+                <input placeholder="Target Local Keyword (e.g. Best Software Company in Guntur)" value={seoForm.keyword} onChange={(e) => setSeoForm({ ...seoForm, keyword: e.target.value })} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs" required />
                 <input placeholder="Target Page URL" value={seoForm.targetUrl} onChange={(e) => setSeoForm({ ...seoForm, targetUrl: e.target.value })} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs" />
                 <button type="submit" className="bg-orange-500 text-slate-950 font-bold px-4 py-2 rounded-lg text-xs">+ Track & Generate Meta</button>
               </form>
@@ -1002,7 +1040,116 @@ export default function BharatAIMarketingOS() {
           </div>
         )}
 
-        {/* 12. SAAS COMMERCIALIZATION & AUDIT LOGS */}
+        {/* 12. GST QUOTATION & UPI INVOICE GENERATOR */}
+        {tab === 'quotes' && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const res = await fetch(`${API_URL}/quotes/generate`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ ...quoteForm, companyId: activeCompany?.id }),
+                });
+                const data = await res.json();
+                setGeneratedQuote(data);
+                refresh(activeCompany?.id);
+              }}
+              className="bg-slate-900 border border-slate-800 rounded-xl p-6 space-y-3 print:hidden"
+            >
+              <h2 className="font-bold text-base text-orange-400">1-Click GST Quotation & UPI Link Builder</h2>
+              <p className="text-xs text-slate-400">Generate a formal GST quotation for any prospect and share it on WhatsApp or print as PDF.</p>
+              <input placeholder="Client / Business Name *" value={quoteForm.clientName} onChange={(e) => setQuoteForm({ ...quoteForm, clientName: e.target.value })} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs" required />
+              <div className="grid grid-cols-2 gap-3">
+                <input placeholder="Client WhatsApp Phone *" value={quoteForm.clientPhone} onChange={(e) => setQuoteForm({ ...quoteForm, clientPhone: e.target.value })} className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs" required />
+                <input placeholder="Client GSTIN (Optional)" value={quoteForm.clientGstin} onChange={(e) => setQuoteForm({ ...quoteForm, clientGstin: e.target.value })} className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs" />
+              </div>
+              <input placeholder="Service / Package Description *" value={quoteForm.serviceTitle} onChange={(e) => setQuoteForm({ ...quoteForm, serviceTitle: e.target.value })} className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs" required />
+              <div className="grid grid-cols-3 gap-3">
+                <input type="number" placeholder="Base Amount (₹)" value={quoteForm.baseAmount} onChange={(e) => setQuoteForm({ ...quoteForm, baseAmount: e.target.value })} className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs" required />
+                <select value={quoteForm.gstRate} onChange={(e) => setQuoteForm({ ...quoteForm, gstRate: e.target.value })} className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs">
+                  <option value="18">18% GST</option>
+                  <option value="12">12% GST</option>
+                  <option value="5">5% GST</option>
+                  <option value="0">0% Exempt</option>
+                </select>
+                <input placeholder="Your UPI ID" value={quoteForm.upiId} onChange={(e) => setQuoteForm({ ...quoteForm, upiId: e.target.value })} className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs" />
+              </div>
+              <button type="submit" className="w-full bg-orange-500 hover:bg-orange-600 text-slate-950 font-bold py-2.5 rounded-lg text-xs">
+                Generate Branded GST Quotation
+              </button>
+            </form>
+
+            {generatedQuote && (
+              <div className="bg-white text-slate-900 rounded-xl p-6 space-y-4 shadow-xl">
+                <div className="flex justify-between items-start border-b border-slate-200 pb-4">
+                  <div>
+                    <h3 className="font-black text-lg text-slate-900">{generatedQuote.companyName}</h3>
+                    <p className="text-xs text-slate-600">{generatedQuote.companyLocation}</p>
+                  </div>
+                  <div className="text-right">
+                    <span className="px-2.5 py-1 rounded bg-orange-100 text-orange-700 font-bold text-xs">TAX QUOTATION</span>
+                    <p className="text-xs font-mono mt-1">{generatedQuote.quoteNumber}</p>
+                    <p className="text-[11px] text-slate-500">Date: {generatedQuote.date}</p>
+                  </div>
+                </div>
+
+                <div className="text-xs space-y-1">
+                  <p><strong>Billed To:</strong> {generatedQuote.clientName}</p>
+                  <p><strong>Phone:</strong> {generatedQuote.clientPhone} • <strong>GSTIN:</strong> {generatedQuote.clientGstin}</p>
+                </div>
+
+                <table className="w-full text-xs border border-slate-200">
+                  <thead className="bg-slate-100">
+                    <tr>
+                      <th className="p-2 text-left">Description</th>
+                      <th className="p-2 text-right">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    <tr>
+                      <td className="p-2">{generatedQuote.serviceTitle}</td>
+                      <td className="p-2 text-right">₹{generatedQuote.baseAmount.toLocaleString()}</td>
+                    </tr>
+                    <tr>
+                      <td className="p-2 text-slate-600">CGST ({generatedQuote.gstRate / 2}%) + SGST ({generatedQuote.gstRate / 2}%)</td>
+                      <td className="p-2 text-right">₹{generatedQuote.gstAmount.toLocaleString()}</td>
+                    </tr>
+                    <tr className="font-bold bg-slate-50 text-sm">
+                      <td className="p-2">Grand Total (INR)</td>
+                      <td className="p-2 text-right text-emerald-700">₹{generatedQuote.totalAmount.toLocaleString()}</td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                {generatedQuote.upiLink && (
+                  <p className="text-[11px] bg-slate-100 p-2 rounded font-mono break-all text-slate-700">
+                    UPI Payment URI: {generatedQuote.upiLink}
+                  </p>
+                )}
+
+                <div className="flex gap-3 pt-2 print:hidden">
+                  <button
+                    onClick={() => window.print()}
+                    className="flex-1 bg-slate-900 text-white font-bold py-2 rounded-lg text-xs"
+                  >
+                    Print / Save as PDF
+                  </button>
+                  <a
+                    href={`https://wa.me/${generatedQuote.clientPhone.replace(/\D/g, '').length === 10 ? '91' + generatedQuote.clientPhone.replace(/\D/g, '') : generatedQuote.clientPhone.replace(/\D/g, '')}?text=${encodeURIComponent(`Namaste ${generatedQuote.clientName}! Here is Quotation ${generatedQuote.quoteNumber} from ${generatedQuote.companyName} for ${generatedQuote.serviceTitle}. Total Payable (incl. GST): ₹${generatedQuote.totalAmount.toLocaleString()}.`)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex-1 bg-emerald-600 text-white font-bold py-2 rounded-lg text-xs text-center"
+                  >
+                    Send on WhatsApp
+                  </a>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 13. SAAS COMMERCIALIZATION & AUDIT LOGS */}
         {tab === 'enterprise' && (
           <div className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -1033,7 +1180,6 @@ export default function BharatAIMarketingOS() {
         )}
       </main>
 
-      {/* ADD NEW COMPANY / BRAND MODAL */}
       {newCoModal && (
         <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-50">
           <div className="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-4">

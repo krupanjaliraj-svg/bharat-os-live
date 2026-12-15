@@ -1,7 +1,15 @@
 import { Body, Controller, Get, HttpException, HttpStatus, Param, Patch, Post, Query } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
+import * as crypto from 'crypto';
 import { PrismaService } from './prisma/prisma.service';
 import { generateBrandAI } from './ai.helper';
+
+function signToken(payload: Record<string, unknown>): string {
+  const secret = process.env.JWT_SECRET || 'bharat_os_dev_secret_change_in_prod';
+  const body = Buffer.from(JSON.stringify({ ...payload, exp: Date.now() + 24 * 60 * 60 * 1000 })).toString('base64url');
+  const sig = crypto.createHmac('sha256', secret).update(body).digest('base64url');
+  return `${body}.${sig}`;
+}
 
 @Controller('api')
 export class AppController {
@@ -17,7 +25,7 @@ export class AppController {
     };
   }
 
-  // --- AUTHENTICATION ---
+  // --- AUTHENTICATION (SIGNED HMAC TOKEN) ---
   @Post('auth/login')
   async login(@Body() body: { email: string; password: string }) {
     const user = await this.prisma.user.findUnique({
@@ -34,7 +42,7 @@ export class AppController {
     });
 
     return {
-      token: Buffer.from(`${user.id}:${Date.now()}`).toString('base64'),
+      token: signToken({ sub: user.id, role: user.role, orgId: user.orgId }),
       user: { id: user.id, name: user.name, email: user.email, role: user.role, orgName: user.org.name },
     };
   }
@@ -101,6 +109,82 @@ export class AppController {
       competitors,
       integrations,
       seoKeywords,
+    };
+  }
+
+  // --- GST QUOTATION & UPI INVOICE GENERATOR ---
+  @Post('quotes/generate')
+  async generateGstQuote(
+    @Body()
+    body: {
+      companyId: string;
+      clientName: string;
+      clientPhone: string;
+      clientGstin?: string;
+      serviceTitle: string;
+      baseAmount: number;
+      gstRate: number;
+      upiId?: string;
+    },
+  ) {
+    const company = await this.prisma.company.findUnique({ where: { id: body.companyId } });
+    if (!company) throw new HttpException('Company not found', HttpStatus.NOT_FOUND);
+
+    const base = Number(body.baseAmount) || 0;
+    const rate = Number(body.gstRate) || 18;
+    const gstAmount = Math.round((base * rate) / 100);
+    const totalAmount = base + gstAmount;
+    const quoteNumber = `QT-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    const upiLink = body.upiId
+      ? `upi://pay?pa=${encodeURIComponent(body.upiId)}&pn=${encodeURIComponent(company.name)}&am=${totalAmount}&cu=INR&tn=${encodeURIComponent(quoteNumber)}`
+      : '';
+
+    const summaryText = [
+      `QUOTATION #${quoteNumber} | ${company.name}`,
+      `Client: ${body.clientName} (${body.clientPhone})${body.clientGstin ? ` | GSTIN: ${body.clientGstin}` : ''}`,
+      `Service: ${body.serviceTitle}`,
+      `Base Amount: INR ${base.toLocaleString()} | GST (${rate}%): INR ${gstAmount.toLocaleString()} | Total: INR ${totalAmount.toLocaleString()}`,
+      upiLink ? `UPI Pay Link: ${upiLink}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    await this.prisma.contentAsset.create({
+      data: {
+        title: `GST Quote ${quoteNumber} - ${body.clientName}`,
+        type: 'WHATSAPP_TEMPLATE',
+        language: 'English',
+        platform: 'GST Quotation',
+        body: summaryText,
+        companyId: company.id,
+      },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        actor: 'Sales Desk',
+        action: 'QUOTE_GENERATED',
+        details: `Generated ${quoteNumber} for ${body.clientName} (INR ${totalAmount.toLocaleString()})`,
+        orgId: company.orgId,
+      },
+    });
+
+    return {
+      quoteNumber,
+      date: new Date().toLocaleDateString('en-IN'),
+      companyName: company.name,
+      companyLocation: company.location,
+      clientName: body.clientName,
+      clientPhone: body.clientPhone,
+      clientGstin: body.clientGstin || 'Unregistered / B2C',
+      serviceTitle: body.serviceTitle,
+      baseAmount: base,
+      gstRate: rate,
+      cgst: gstAmount / 2,
+      sgst: gstAmount / 2,
+      gstAmount,
+      totalAmount,
+      upiLink,
     };
   }
 
@@ -172,7 +256,6 @@ export class AppController {
       },
     });
 
-    // Trigger 5-second AI Auto-Reply if WhatsApp Cloud credentials are set
     if (process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID) {
       const replyText =
         (await generateBrandAI(
